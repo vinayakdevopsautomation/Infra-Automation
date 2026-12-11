@@ -26,28 +26,25 @@
 
 ---
 
-<!-- Visual Terminal Profile Card -->
-<div align="center">
-  <img src="./assets/profile-terminal.png" alt="Vinayak Bachhav DevOps Profile Terminal" width="90%" />
-</div>
-
-<br />
-
-<details>
-  <summary><code>$ cat /etc/devops/profile.yaml</code> (Click to view raw YAML)</summary>
+### `> cat /etc/devops/profile.yaml`
 
 ```yaml
 engineer:
-  name: Vinayak Bachhav
-  role: Senior DevOps & Linux Systems Engineer
+  name:     Vinayak Bachhav
+  role:     Senior DevOps & Linux Systems Engineer
   location: Abu Dhabi, UAE
-  core_philosophy: >
-    If a deployment or infrastructure task happens twice,
-    automate it with idempotent code.
+  focus:    [AWS, Azure, Terraform, Ansible, Kubernetes, Linux]
+```
 
-automation_domains:
-  - Self-Service Infrastructure Provisioning (UI -> CI/CD -> Terraform -> Ansible)
-  - Zero-Downtime Database & Application Release Pipelines (Blue/Green & Canary)
-  - Multi-Region High-Availability Cloud Architecture (AWS & Azure)
-  - Container Orchestration & Production Kubernetes Operations
-  - Real-Time Linux Server Telemetry & Automated Log Streaming
+> [!TIP]
+> **Core Philosophy:** *"If a deployment or infrastructure task happens twice, automate it with idempotent code."*
+
+### Automation Domains
+
+| Domain | Focus & Architecture | Key Stack |
+| :--- | :--- | :--- |
+| **Self-Service Provisioning** | End-to-end automated infra workflows (`UI → CI/CD → IaC`) | <kbd>Terraform</kbd> <kbd>Ansible</kbd> <kbd>CI/CD</kbd> |
+| **Zero-Downtime Releases** | Automated database & application rollouts with rollback safety | <kbd>Blue/Green</kbd> <kbd>Canary</kbd> |
+| **Multi-Cloud Architecture** | Multi-region, high-availability infrastructure design | <kbd>AWS</kbd> <kbd>Azure</kbd> |
+| **Container Orchestration** | Production cluster operations & workload scaling | <kbd>Kubernetes</kbd> <kbd>Docker</kbd> |
+| **Observability & Telemetry** | Real-time Linux server metrics & automated log streaming | <kbd>Linux</kbd> <kbd>Prometheus</kbd> <kbd>Grafana</kbd> |
