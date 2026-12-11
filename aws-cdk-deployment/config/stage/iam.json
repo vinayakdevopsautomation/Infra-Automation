@@ -1,12 +1,55 @@
 {
+  "managed_policies": [
+    {
+      "id": "PlatformSsmReadOnly",
+      "policy_name_suffix": "ssm-readonly",
+      "description": "Read-only SSM Parameter Store access for platform apps (stage)",
+      "statements": [
+        {
+          "sid": "AllowReadPlatformParameters",
+          "effect": "ALLOW",
+          "actions": [
+            "ssm:GetParameter",
+            "ssm:GetParameters",
+            "ssm:GetParametersByPath"
+          ],
+          "resources": [
+            "arn:aws:ssm:me-central-1:222222222222:parameter/stage/platform/*"
+          ]
+        }
+      ]
+    }
+  ],
   "roles": [
     {
-      "id": "EventProcessorRole",
-      "role_name_suffix": "event-processor-role",
+      "id": "SharedOpsRole",
+      "role_name_suffix": "shared-ops-role",
       "service_principal": "lambda.amazonaws.com",
-      "managed_policies": [
+      "aws_managed_policies": [
         "service-role/AWSLambdaBasicExecutionRole"
-      ]
+      ],
+      "custom_managed_policy_ids": [
+        "PlatformSsmReadOnly"
+      ],
+      "inline_policies": {
+        "CloudWatchMetricsWrite": [
+          {
+            "sid": "AllowPutCustomMetrics",
+            "effect": "ALLOW",
+            "actions": [
+              "cloudwatch:PutMetricData"
+            ],
+            "resources": [
+              "*"
+            ],
+            "conditions": {
+              "StringEquals": {
+                "cloudwatch:namespace": "Platform/stage"
+              }
+            }
+          }
+        ]
+      }
     }
   ]
 }

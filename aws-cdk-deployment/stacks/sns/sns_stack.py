@@ -6,13 +6,11 @@ from aws_cdk import aws_sns as sns
 from aws_cdk import aws_sns_subscriptions as sns_subs
 from constructs import Construct
 
+from stacks.policy_helpers import build_policy_statement
+
 
 class SnsStack(Stack):
-    """Provisions multiple KMS-encrypted SNS topics from config/<env>/sns.json.
-
-    Supports both standard and FIFO topics with stable construct IDs so adding
-    new topics does not alter previously deployed topics.
-    """
+    """Provisions multiple KMS-encrypted SNS topics and custom topic policies."""
 
     def __init__(
         self,
@@ -38,6 +36,19 @@ class SnsStack(Stack):
             removal_policy=removal_policy,
         )
 
+        # Allow EventBridge to encrypt messages when publishing to KMS-encrypted SNS topics
+        self.kms_key.add_to_resource_policy(
+            build_policy_statement(
+                {
+                    "sid": "AllowEventBridgeUseOfKey",
+                    "effect": "ALLOW",
+                    "principals": ["service:events.amazonaws.com"],
+                    "actions": ["kms:Decrypt", "kms:GenerateDataKey*"],
+                    "resources": ["*"],
+                }
+            )
+        )
+
         self.topics: Dict[str, sns.Topic] = {}
 
         for item in sns_cfg["topics"]:
@@ -59,6 +70,13 @@ class SnsStack(Stack):
                 master_key=self.kms_key,
                 enforce_ssl=True,
             )
+
+            # Attach config-driven custom SNS topic policy statements
+            placeholders = {"topic_arn": topic.topic_arn}
+            for stmt_cfg in item.get("policy_statements", []):
+                topic.add_to_resource_policy(
+                    build_policy_statement(stmt_cfg, placeholders=placeholders)
+                )
 
             for email in item.get("emails", []):
                 cleaned = email.strip()

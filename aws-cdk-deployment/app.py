@@ -24,7 +24,7 @@ def main() -> None:
     for key, value in common_cfg.get("tags", {}).items():
         cdk.Tags.of(app).add(key, value)
 
-    # 1. Core independent stacks (each reads only common.json + its own service JSON)
+    # 1. Core independent stacks (each reads common.json + its own service JSON)
     iam_stack = IamStack(
         app,
         f"{env_name}-IamStack",
@@ -46,24 +46,28 @@ def main() -> None:
         env=aws_env,
     )
 
-    # 2. Compute stack wired to specific buckets/topics defined in config/<env>/lambda.json
+    # 2. Compute stack: owns its dedicated Lambda roles, least-privilege IAM policies,
+    #    and direct SNS event source triggers so `--exclusively` deploys are self-contained.
     lambda_stack = LambdaStack(
         app,
         f"{env_name}-LambdaStack",
         cfg=load_service_config(env_name, "lambda"),
-        execution_roles=iam_stack.roles,
+        shared_roles=iam_stack.roles,
+        shared_managed_policies=iam_stack.managed_policies,
         buckets=s3_stack.buckets,
         topics=sns_stack.topics,
         sns_kms_key=sns_stack.kms_key,
         env=aws_env,
     )
 
-    # 3. Eventing stack targeting the Lambda function
+    # 3. Eventing stack: handles scheduled rules, S3-via-EventBridge triggers,
+    #    and custom domain event rules targeting Lambda functions.
     EventBridgeStack(
         app,
         f"{env_name}-EventBridgeStack",
         cfg=load_service_config(env_name, "eventbridge"),
-        target_function=lambda_stack.processor_fn,
+        functions=lambda_stack.functions,
+        buckets=s3_stack.buckets,
         env=aws_env,
     )
 

@@ -6,14 +6,30 @@
       "topic_name": "platform-critical-alerts",
       "display_name": "Platform Critical Alerts (STAGE)",
       "fifo": false,
-      "emails": []
+      "emails": [],
+      "policy_statements": [
+        {
+          "sid": "AllowEventBridgePublish",
+          "effect": "ALLOW",
+          "principals": [
+            "service:events.amazonaws.com"
+          ],
+          "actions": [
+            "sns:Publish"
+          ],
+          "resources": [
+            "{topic_arn}"
+          ]
+        }
+      ]
     },
     {
       "id": "OrderEvents",
       "topic_name": "platform-order-events",
       "display_name": "Platform Order Events (STAGE)",
       "fifo": true,
-      "emails": []
+      "emails": [],
+      "policy_statements": []
     }
   ]
 }

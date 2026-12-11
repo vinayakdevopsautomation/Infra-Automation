@@ -1,30 +1,24 @@
-# AWS CDK Platform v2 (Per-Service Configs, Multi-Resource Stacks & ADO Pipelines)
+# AWS CDK Platform v3 (Full Policies, Self-Contained Lambda IAM & Event Triggers)
 
-Modular Python AWS CDK v2 repository featuring:
-- **Isolated stack directories** per service (`IAM`, `S3`, `SNS`, `Lambda`, `EventBridge`)
-- **Separate JSON config files** per service and environment (`config/<env>/<service>.json`)
-- **Multiple S3 buckets & SNS topics** managed safely via permanent construct IDs so adding new resources leaves existing ones untouched
-- **Separate path-triggered Azure DevOps pipelines** per service plus a full-platform deployment pipeline
-- **Per-service unit tests** using `aws_cdk.assertions`
+Production-structured Python AWS CDK v2 repository with isolated per-service stacks, per-service JSON configs, custom resource policies, self-contained Lambda IAM & triggers, and path-triggered Azure DevOps pipelines.
 
-## Adding a New S3 Bucket or SNS Topic Safely
+## Key Capabilities in v3
 
-Append a new entry with a unique `id` to `config/<env>/s3.json` or `config/<env>/sns.json`:
-
-```json
-{
-  "id": "AnalyticsArchive",
-  "name_prefix": "cdk-platform-analytics-archive",
-  "versioned": true,
-  "transition_to_ia_days": 30,
-  "noncurrent_expiration_days": 90
-}
-```
-
-Rules for zero impact on previously deployed resources:
-1. Never rename or remove an existing `id` or `name_prefix`.
-2. Keep `retain_stateful_resources: true` in `config/prod/common.json`.
-3. Verify in the `ValidateAndDiff` pipeline stage that `cdk diff` only lists `[+]` additions for the new resource.
+- **S3 (`stacks/s3/s3_stack.py` + `config/<env>/s3.json`):**
+  - Multiple buckets with permanent construct IDs (adding new buckets never modifies existing ones)
+  - Automatic SSL-only bucket policy + config-driven **custom bucket policies** (`policy_statements`)
+  - Optional **EventBridge notifications** (`event_bridge_enabled`) and **CORS rules**
+- **IAM (`stacks/iam/iam_stack.py` + `config/<env>/iam.json`):**
+  - Shared customer-managed policies, shared roles, inline policies, and optional permission boundaries
+- **SNS (`stacks/sns/sns_stack.py` + `config/<env>/sns.json`):**
+  - Multiple standard and FIFO KMS-encrypted topics with config-driven **custom topic policies** and email subscriptions
+- **Lambda (`stacks/lambda_fn/lambda_stack.py` + `config/<env>/lambda.json`):**
+  - Multiple functions (`EventProcessor`, `AlertConsumer`) with selectable runtime (`python3.12`, `python3.13`, `python3.14`)
+  - **Self-contained dedicated IAM roles and least-privilege IAM policies** synthesized inside `LambdaStack` (so `--exclusively` deploys update code, env vars, permissions, and triggers together with zero cyclic dependencies)
+  - Direct **SNS triggers** (`sns_trigger_topic_ids`) with auto-generated `AWS::Lambda::Permission`
+  - Custom inline policy statements (`custom_policy_statements`)
+- **EventBridge (`stacks/eventbridge/eventbridge_stack.py` + `config/<env>/eventbridge.json`):**
+  - Config-driven `schedule`, `s3_event` (S3 -> EventBridge -> Lambda), and `custom_event` rules with automatic Lambda invoke permissions
 
 ## Local Setup & Commands
 
@@ -39,11 +33,13 @@ PYTHONPATH=. pytest -v tests/unit
 # Synthesize all stacks for dev
 cdk synth -c env=dev
 
-# Deploy all stacks for initial bootstrap
+# Initial full-environment deploy
 cdk deploy --all -c env=dev
 
-# Deploy only S3Stack after adding a new bucket
+# Independent service deploys after initial bootstrap
 cdk deploy dev-S3Stack --exclusively -c env=dev
+cdk deploy dev-LambdaStack --exclusively -c env=dev
+cdk deploy dev-EventBridgeStack --exclusively -c env=dev
 ```
 
 ## Azure DevOps Setup
@@ -51,7 +47,7 @@ cdk deploy dev-S3Stack --exclusively -c env=dev
 1. Install the **AWS Toolkit for Azure DevOps** extension.
 2. Create AWS Service Connections: `aws-dev-connection`, `aws-stage-connection`, `aws-prod-connection`.
 3. Create ADO Environments (`aws-dev`, `aws-stage`, `aws-prod`) with approval gates on `aws-stage` and `aws-prod`.
-4. Register pipelines in ADO:
+4. Register pipelines:
    - `pipelines/all-stacks-pipeline.yml` (initial full-environment deployment)
    - `pipelines/iam-pipeline.yml`
    - `pipelines/s3-pipeline.yml`

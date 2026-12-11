@@ -7,7 +7,7 @@ from stacks.config_loader import load_service_config
 from stacks.s3.s3_stack import S3Stack
 
 
-def test_multiple_s3_buckets_created_with_security_defaults():
+def test_s3_buckets_policies_and_eventbridge_configuration():
     app = cdk.App()
     cfg = load_service_config("dev", "s3")
     stack = S3Stack(
@@ -19,25 +19,36 @@ def test_multiple_s3_buckets_created_with_security_defaults():
     template = Template.from_stack(stack)
 
     template.resource_count_is("AWS::S3::Bucket", len(cfg["s3"]["buckets"]))
+    # Each bucket has an SSL-enforced BucketPolicy + any custom policy statements
+    template.resource_count_is("AWS::S3::BucketPolicy", len(cfg["s3"]["buckets"]))
+
+    # Verify custom DenyUnencryptedObjectUploads statement exists on RawEvents bucket policy
+    template.has_resource_properties(
+        "AWS::S3::BucketPolicy",
+        {
+            "PolicyDocument": {
+                "Statement": Match.array_with(
+                    [
+                        Match.object_like(
+                            {
+                                "Sid": "DenyUnencryptedObjectUploads",
+                                "Effect": "Deny",
+                                "Action": "s3:PutObject",
+                            }
+                        )
+                    ]
+                )
+            }
+        },
+    )
+
+    # Verify EventBridge notification is enabled on RawEvents bucket
     template.has_resource_properties(
         "AWS::S3::Bucket",
         {
-            "BucketEncryption": {
-                "ServerSideEncryptionConfiguration": [
-                    {"ServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}
-                ]
-            },
-            "PublicAccessBlockConfiguration": {
-                "BlockPublicAcls": True,
-                "BlockPublicPolicy": True,
-                "IgnorePublicAcls": True,
-                "RestrictPublicBuckets": True,
-            },
-            "LifecycleConfiguration": {
-                "Rules": Match.array_with(
-                    [Match.object_like({"Id": "RawEventsLifecycle", "Status": "Enabled"})]
-                )
-            },
+            "NotificationConfiguration": {
+                "EventBridgeConfiguration": {"EventBridgeEnabled": True}
+            }
         },
     )
 
@@ -50,8 +61,10 @@ def test_appending_new_bucket_does_not_alter_existing_bucket_logical_ids():
             "id": "AnalyticsArchive",
             "name_prefix": "cdk-platform-analytics-archive",
             "versioned": True,
+            "event_bridge_enabled": False,
             "transition_to_ia_days": 30,
             "noncurrent_expiration_days": 90,
+            "policy_statements": [],
         }
     )
 

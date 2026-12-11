@@ -1,18 +1,77 @@
 {
-  "function_name": "event-processor",
-  "role_id": "EventProcessorRole",
-  "primary_bucket_id": "RawEvents",
-  "grant_read_write_bucket_ids": [
-    "RawEvents",
-    "ProcessedData"
-  ],
-  "primary_topic_id": "CriticalAlerts",
-  "grant_publish_topic_ids": [
-    "CriticalAlerts",
-    "OrderEvents"
-  ],
-  "memory_size": 1024,
-  "timeout_seconds": 60,
-  "log_level": "INFO",
-  "log_retention_days": 90
+  "functions": [
+    {
+      "id": "EventProcessor",
+      "function_name": "event-processor",
+      "description": "Processes scheduled, domain, and S3 EventBridge payloads (prod)",
+      "code_dir": "event_processor",
+      "handler": "handler.lambda_handler",
+      "runtime": "python3.13",
+      "memory_size": 1024,
+      "timeout_seconds": 60,
+      "log_level": "INFO",
+      "log_retention_days": 90,
+      "create_dedicated_role": true,
+      "shared_managed_policy_ids": [
+        "PlatformSsmReadOnly"
+      ],
+      "env_buckets": {
+        "RAW_BUCKET_NAME": "RawEvents",
+        "PROCESSED_BUCKET_NAME": "ProcessedData"
+      },
+      "env_topics": {
+        "ALERTS_TOPIC_ARN": "CriticalAlerts"
+      },
+      "s3_read_bucket_ids": [
+        "RawEvents"
+      ],
+      "s3_read_write_bucket_ids": [
+        "ProcessedData"
+      ],
+      "sns_publish_topic_ids": [
+        "CriticalAlerts",
+        "OrderEvents"
+      ],
+      "sns_trigger_topic_ids": [],
+      "custom_policy_statements": [
+        {
+          "sid": "AllowPutCustomEvents",
+          "effect": "ALLOW",
+          "actions": [
+            "events:PutEvents"
+          ],
+          "resources": [
+            "arn:aws:events:me-central-1:333333333333:event-bus/platform-events-prod"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AlertConsumer",
+      "function_name": "alert-consumer",
+      "description": "Triggered directly by CriticalAlerts SNS topic and archives alerts to AuditLogs (prod)",
+      "code_dir": "alert_consumer",
+      "handler": "handler.lambda_handler",
+      "runtime": "python3.13",
+      "memory_size": 256,
+      "timeout_seconds": 30,
+      "log_level": "INFO",
+      "log_retention_days": 90,
+      "create_dedicated_role": true,
+      "shared_managed_policy_ids": [],
+      "env_buckets": {
+        "AUDIT_BUCKET_NAME": "AuditLogs"
+      },
+      "env_topics": {},
+      "s3_read_bucket_ids": [],
+      "s3_read_write_bucket_ids": [
+        "AuditLogs"
+      ],
+      "sns_publish_topic_ids": [],
+      "sns_trigger_topic_ids": [
+        "CriticalAlerts"
+      ],
+      "custom_policy_statements": []
+    }
+  ]
 }

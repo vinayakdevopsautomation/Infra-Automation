@@ -1,6 +1,41 @@
 {
   "event_bus_name": "platform-events",
-  "schedule_expression": "rate(10 minutes)",
-  "rule_enabled": true,
-  "event_source": "platform.events"
+  "rules": [
+    {
+      "id": "ScheduledProcessor",
+      "type": "schedule",
+      "rule_name_suffix": "scheduled-trigger",
+      "description": "Triggers EventProcessor on schedule (stage)",
+      "schedule_expression": "rate(10 minutes)",
+      "target_function_id": "EventProcessor",
+      "enabled": true,
+      "retry_attempts": 2
+    },
+    {
+      "id": "RawBucketObjectCreated",
+      "type": "s3_event",
+      "rule_name_suffix": "raw-bucket-object-created",
+      "description": "Triggers EventProcessor when objects arrive in RawEvents bucket (stage)",
+      "bucket_id": "RawEvents",
+      "detail_types": [
+        "Object Created"
+      ],
+      "object_key_prefix": "incoming/",
+      "target_function_id": "EventProcessor",
+      "enabled": true,
+      "retry_attempts": 2
+    },
+    {
+      "id": "DomainEvents",
+      "type": "custom_event",
+      "rule_name_suffix": "domain-events",
+      "description": "Routes custom platform domain events to EventProcessor (stage)",
+      "event_sources": [
+        "platform.events"
+      ],
+      "target_function_id": "EventProcessor",
+      "enabled": true,
+      "retry_attempts": 2
+    }
+  ]
 }

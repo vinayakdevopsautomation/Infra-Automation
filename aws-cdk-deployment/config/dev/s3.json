@@ -4,22 +4,78 @@
       "id": "RawEvents",
       "name_prefix": "cdk-platform-raw-events",
       "versioned": true,
+      "event_bridge_enabled": true,
       "transition_to_ia_days": 30,
-      "noncurrent_expiration_days": 90
+      "noncurrent_expiration_days": 90,
+      "policy_statements": [
+        {
+          "sid": "AllowAccountRootReadWrite",
+          "effect": "ALLOW",
+          "principals": [
+            "account:111111111111"
+          ],
+          "actions": [
+            "s3:GetObject",
+            "s3:PutObject",
+            "s3:ListBucket"
+          ],
+          "resources": [
+            "{bucket_arn}",
+            "{bucket_arn}/*"
+          ]
+        },
+        {
+          "sid": "DenyUnencryptedObjectUploads",
+          "effect": "DENY",
+          "principals": [
+            "*"
+          ],
+          "actions": [
+            "s3:PutObject"
+          ],
+          "resources": [
+            "{bucket_arn}/*"
+          ],
+          "conditions": {
+            "StringNotEquals": {
+              "s3:x-amz-server-side-encryption": "AES256"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "ProcessedData",
       "name_prefix": "cdk-platform-processed-data",
       "versioned": true,
+      "event_bridge_enabled": false,
       "transition_to_ia_days": 30,
-      "noncurrent_expiration_days": 90
+      "noncurrent_expiration_days": 90,
+      "policy_statements": []
     },
     {
       "id": "AuditLogs",
       "name_prefix": "cdk-platform-audit-logs",
       "versioned": false,
+      "event_bridge_enabled": false,
       "transition_to_ia_days": 15,
-      "noncurrent_expiration_days": 30
+      "noncurrent_expiration_days": 30,
+      "policy_statements": [
+        {
+          "sid": "DenyObjectDeletion",
+          "effect": "DENY",
+          "principals": [
+            "*"
+          ],
+          "actions": [
+            "s3:DeleteObject",
+            "s3:DeleteObjectVersion"
+          ],
+          "resources": [
+            "{bucket_arn}/*"
+          ]
+        }
+      ]
     }
   ]
 }

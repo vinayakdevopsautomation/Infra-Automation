@@ -6,6 +6,7 @@ trigger:
     include:
       - stacks/lambda_fn/*
       - stacks/config_loader.py
+      - stacks/policy_helpers.py
       - src/lambda_handlers/*
       - config/*/lambda.json
       - config/*/common.json
@@ -19,6 +20,7 @@ pr:
     include:
       - stacks/lambda_fn/*
       - stacks/config_loader.py
+      - stacks/policy_helpers.py
       - src/lambda_handlers/*
       - config/*/lambda.json
       - config/*/common.json

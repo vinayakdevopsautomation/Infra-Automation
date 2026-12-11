@@ -6,6 +6,7 @@ trigger:
     include:
       - stacks/iam/*
       - stacks/config_loader.py
+      - stacks/policy_helpers.py
       - config/*/iam.json
       - config/*/common.json
       - pipelines/iam-pipeline.yml
@@ -18,6 +19,7 @@ pr:
     include:
       - stacks/iam/*
       - stacks/config_loader.py
+      - stacks/policy_helpers.py
       - config/*/iam.json
       - config/*/common.json
       - pipelines/iam-pipeline.yml
