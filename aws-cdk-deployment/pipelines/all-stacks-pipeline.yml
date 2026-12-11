@@ -1,0 +1,75 @@
+# Full platform pipeline: deploys all stacks in dependency order (IAM -> S3/SNS -> Lambda -> EventBridge)
+trigger: none
+
+parameters:
+  - name: targetEnv
+    displayName: 'Target Environment'
+    type: string
+    default: 'dev'
+    values:
+      - dev
+      - stage
+      - prod
+
+  - name: targetStack
+    displayName: 'Stack to Deploy'
+    type: string
+    default: 'all'
+    values:
+      - all
+      - IamStack
+      - S3Stack
+      - SnsStack
+      - LambdaStack
+      - EventBridgeStack
+
+  - name: deployExclusively
+    displayName: 'Deploy Only Selected Stack (--exclusively)'
+    type: boolean
+    default: false
+
+  - name: awsRegion
+    displayName: 'AWS Region'
+    type: string
+    default: 'me-central-1'
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+stages:
+  - stage: ValidateAndDiff
+    displayName: 'Test, CDK Synth & Diff (${{ parameters.targetEnv }})'
+    jobs:
+      - job: SynthDiff
+        displayName: 'Run Unit Tests and CDK Diff'
+        steps:
+          - template: templates/cdk-deploy-template.yml
+            parameters:
+              action: 'diff'
+              targetEnv: ${{ parameters.targetEnv }}
+              targetStack: ${{ parameters.targetStack }}
+              deployExclusively: ${{ parameters.deployExclusively }}
+              awsRegion: ${{ parameters.awsRegion }}
+              awsServiceConnection: 'aws-${{ parameters.targetEnv }}-connection'
+
+  - stage: Deploy
+    displayName: 'CDK Deploy (${{ parameters.targetEnv }})'
+    dependsOn: ValidateAndDiff
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+      - deployment: DeployStacks
+        displayName: 'Deploy AWS CDK Stacks'
+        environment: 'aws-${{ parameters.targetEnv }}'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - template: templates/cdk-deploy-template.yml
+                  parameters:
+                    action: 'deploy'
+                    targetEnv: ${{ parameters.targetEnv }}
+                    targetStack: ${{ parameters.targetStack }}
+                    deployExclusively: ${{ parameters.deployExclusively }}
+                    awsRegion: ${{ parameters.awsRegion }}
+                    awsServiceConnection: 'aws-${{ parameters.targetEnv }}-connection'

@@ -1,0 +1,19 @@
+{
+  "kms_key_alias_suffix": "sns",
+  "topics": [
+    {
+      "id": "CriticalAlerts",
+      "topic_name": "platform-critical-alerts",
+      "display_name": "Platform Critical Alerts (DEV)",
+      "fifo": false,
+      "emails": []
+    },
+    {
+      "id": "OrderEvents",
+      "topic_name": "platform-order-events",
+      "display_name": "Platform Order Events (DEV)",
+      "fifo": true,
+      "emails": []
+    }
+  ]
+}

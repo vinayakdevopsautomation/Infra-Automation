@@ -1,0 +1,12 @@
+{
+  "env_name": "prod",
+  "project_name": "aws-cdk-platform",
+  "account": "333333333333",
+  "region": "me-central-1",
+  "retain_stateful_resources": true,
+  "tags": {
+    "Project": "aws-cdk-platform",
+    "Environment": "prod",
+    "ManagedBy": "AWS-CDK"
+  }
+}

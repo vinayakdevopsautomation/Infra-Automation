@@ -1,0 +1,12 @@
+{
+  "roles": [
+    {
+      "id": "EventProcessorRole",
+      "role_name_suffix": "event-processor-role",
+      "service_principal": "lambda.amazonaws.com",
+      "managed_policies": [
+        "service-role/AWSLambdaBasicExecutionRole"
+      ]
+    }
+  ]
+}

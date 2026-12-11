@@ -1,0 +1,12 @@
+{
+  "env_name": "dev",
+  "project_name": "aws-cdk-platform",
+  "account": "111111111111",
+  "region": "me-central-1",
+  "retain_stateful_resources": false,
+  "tags": {
+    "Project": "aws-cdk-platform",
+    "Environment": "dev",
+    "ManagedBy": "AWS-CDK"
+  }
+}

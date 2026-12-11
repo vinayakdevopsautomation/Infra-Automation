@@ -1,0 +1,87 @@
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - stacks/lambda_fn/*
+      - stacks/config_loader.py
+      - src/lambda_handlers/*
+      - config/*/lambda.json
+      - config/*/common.json
+      - pipelines/lambda-pipeline.yml
+
+pr:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - stacks/lambda_fn/*
+      - stacks/config_loader.py
+      - src/lambda_handlers/*
+      - config/*/lambda.json
+      - config/*/common.json
+      - pipelines/lambda-pipeline.yml
+
+parameters:
+  - name: targetEnv
+    displayName: 'Target Environment'
+    type: string
+    default: 'dev'
+    values:
+      - dev
+      - stage
+      - prod
+
+  - name: deployExclusively
+    displayName: 'Deploy Only LambdaStack (--exclusively)'
+    type: boolean
+    default: true
+
+  - name: awsRegion
+    displayName: 'AWS Region'
+    type: string
+    default: 'me-central-1'
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+stages:
+  - stage: ValidateAndDiff
+    displayName: 'LambdaStack Test, Synth & Diff (${{ parameters.targetEnv }})'
+    jobs:
+      - job: SynthDiff
+        displayName: 'Run LambdaStack Tests and CDK Diff'
+        steps:
+          - template: templates/cdk-deploy-template.yml
+            parameters:
+              action: 'diff'
+              targetEnv: ${{ parameters.targetEnv }}
+              targetStack: 'LambdaStack'
+              deployExclusively: ${{ parameters.deployExclusively }}
+              awsRegion: ${{ parameters.awsRegion }}
+              awsServiceConnection: 'aws-${{ parameters.targetEnv }}-connection'
+              testPath: 'tests/unit/test_lambda_stack.py'
+
+  - stage: Deploy
+    displayName: 'LambdaStack Deploy (${{ parameters.targetEnv }})'
+    dependsOn: ValidateAndDiff
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+      - deployment: DeployLambdaStack
+        displayName: 'Deploy LambdaStack'
+        environment: 'aws-${{ parameters.targetEnv }}'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - template: templates/cdk-deploy-template.yml
+                  parameters:
+                    action: 'deploy'
+                    targetEnv: ${{ parameters.targetEnv }}
+                    targetStack: 'LambdaStack'
+                    deployExclusively: ${{ parameters.deployExclusively }}
+                    awsRegion: ${{ parameters.awsRegion }}
+                    awsServiceConnection: 'aws-${{ parameters.targetEnv }}-connection'

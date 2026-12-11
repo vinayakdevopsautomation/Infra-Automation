@@ -1,0 +1,85 @@
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - stacks/s3/*
+      - stacks/config_loader.py
+      - config/*/s3.json
+      - config/*/common.json
+      - pipelines/s3-pipeline.yml
+
+pr:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - stacks/s3/*
+      - stacks/config_loader.py
+      - config/*/s3.json
+      - config/*/common.json
+      - pipelines/s3-pipeline.yml
+
+parameters:
+  - name: targetEnv
+    displayName: 'Target Environment'
+    type: string
+    default: 'dev'
+    values:
+      - dev
+      - stage
+      - prod
+
+  - name: deployExclusively
+    displayName: 'Deploy Only S3Stack (--exclusively)'
+    type: boolean
+    default: true
+
+  - name: awsRegion
+    displayName: 'AWS Region'
+    type: string
+    default: 'me-central-1'
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+stages:
+  - stage: ValidateAndDiff
+    displayName: 'S3Stack Test, Synth & Diff (${{ parameters.targetEnv }})'
+    jobs:
+      - job: SynthDiff
+        displayName: 'Run S3Stack Tests and CDK Diff'
+        steps:
+          - template: templates/cdk-deploy-template.yml
+            parameters:
+              action: 'diff'
+              targetEnv: ${{ parameters.targetEnv }}
+              targetStack: 'S3Stack'
+              deployExclusively: ${{ parameters.deployExclusively }}
+              awsRegion: ${{ parameters.awsRegion }}
+              awsServiceConnection: 'aws-${{ parameters.targetEnv }}-connection'
+              testPath: 'tests/unit/test_s3_stack.py'
+
+  - stage: Deploy
+    displayName: 'S3Stack Deploy (${{ parameters.targetEnv }})'
+    dependsOn: ValidateAndDiff
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+      - deployment: DeployS3Stack
+        displayName: 'Deploy S3Stack'
+        environment: 'aws-${{ parameters.targetEnv }}'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - template: templates/cdk-deploy-template.yml
+                  parameters:
+                    action: 'deploy'
+                    targetEnv: ${{ parameters.targetEnv }}
+                    targetStack: 'S3Stack'
+                    deployExclusively: ${{ parameters.deployExclusively }}
+                    awsRegion: ${{ parameters.awsRegion }}
+                    awsServiceConnection: 'aws-${{ parameters.targetEnv }}-connection'

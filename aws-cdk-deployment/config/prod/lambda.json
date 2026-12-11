@@ -1,0 +1,18 @@
+{
+  "function_name": "event-processor",
+  "role_id": "EventProcessorRole",
+  "primary_bucket_id": "RawEvents",
+  "grant_read_write_bucket_ids": [
+    "RawEvents",
+    "ProcessedData"
+  ],
+  "primary_topic_id": "CriticalAlerts",
+  "grant_publish_topic_ids": [
+    "CriticalAlerts",
+    "OrderEvents"
+  ],
+  "memory_size": 1024,
+  "timeout_seconds": 60,
+  "log_level": "INFO",
+  "log_retention_days": 90
+}

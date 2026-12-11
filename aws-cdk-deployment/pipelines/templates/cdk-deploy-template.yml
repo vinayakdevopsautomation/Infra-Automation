@@ -1,0 +1,71 @@
+parameters:
+  - name: action
+    type: string
+  - name: targetEnv
+    type: string
+  - name: targetStack
+    type: string
+  - name: deployExclusively
+    type: boolean
+    default: false
+  - name: awsRegion
+    type: string
+    default: 'me-central-1'
+  - name: awsServiceConnection
+    type: string
+  - name: testPath
+    type: string
+    default: 'tests/unit'
+
+steps:
+  - task: NodeTool@0
+    displayName: 'Install Node.js 22.x for AWS CDK CLI'
+    inputs:
+      versionSpec: '22.x'
+
+  - task: UsePythonVersion@0
+    displayName: 'Use Python 3.12'
+    inputs:
+      versionSpec: '3.12'
+
+  - script: |
+      set -euo pipefail
+      npm install -g aws-cdk
+      python -m pip install --upgrade pip
+      pip install -r requirements.txt
+    displayName: 'Install AWS CDK CLI and Python Dependencies'
+
+  - ${{ if eq(parameters.action, 'diff') }}:
+      - script: |
+          set -euo pipefail
+          PYTHONPATH=. pytest -v ${{ parameters.testPath }}
+        displayName: 'Run CDK Unit Tests (${{ parameters.testPath }})'
+
+  - task: AWSShellScript@1
+    displayName: 'Run CDK ${{ parameters.action }}'
+    inputs:
+      awsCredentials: '${{ parameters.awsServiceConnection }}'
+      regionName: '${{ parameters.awsRegion }}'
+      scriptType: 'inline'
+      inlineScript: |
+        set -euo pipefail
+
+        TARGET_ENV="${{ parameters.targetEnv }}"
+        TARGET_STACK="${{ parameters.targetStack }}"
+        EXCLUSIVE_FLAG=""
+
+        if [ "$TARGET_STACK" = "all" ]; then
+          STACK_ARG="--all"
+        else
+          STACK_ARG="${TARGET_ENV}-${TARGET_STACK}"
+          if [ "${{ parameters.deployExclusively }}" = "True" ]; then
+            EXCLUSIVE_FLAG="--exclusively"
+          fi
+        fi
+
+        if [ "${{ parameters.action }}" = "diff" ]; then
+          cdk synth -c env="$TARGET_ENV"
+          cdk diff $STACK_ARG $EXCLUSIVE_FLAG -c env="$TARGET_ENV"
+        else
+          cdk deploy $STACK_ARG $EXCLUSIVE_FLAG -c env="$TARGET_ENV" --require-approval never
+        fi

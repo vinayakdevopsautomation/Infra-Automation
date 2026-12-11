@@ -1,0 +1,25 @@
+{
+  "buckets": [
+    {
+      "id": "RawEvents",
+      "name_prefix": "cdk-platform-raw-events",
+      "versioned": true,
+      "transition_to_ia_days": 60,
+      "noncurrent_expiration_days": 365
+    },
+    {
+      "id": "ProcessedData",
+      "name_prefix": "cdk-platform-processed-data",
+      "versioned": true,
+      "transition_to_ia_days": 60,
+      "noncurrent_expiration_days": 365
+    },
+    {
+      "id": "AuditLogs",
+      "name_prefix": "cdk-platform-audit-logs",
+      "versioned": false,
+      "transition_to_ia_days": 15,
+      "noncurrent_expiration_days": 30
+    }
+  ]
+}

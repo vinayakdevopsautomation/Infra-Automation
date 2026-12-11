@@ -1,0 +1,6 @@
+{
+  "event_bus_name": "platform-events",
+  "schedule_expression": "rate(5 minutes)",
+  "rule_enabled": true,
+  "event_source": "platform.events"
+}

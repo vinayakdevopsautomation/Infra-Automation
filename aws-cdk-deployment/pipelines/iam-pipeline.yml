@@ -1,0 +1,85 @@
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - stacks/iam/*
+      - stacks/config_loader.py
+      - config/*/iam.json
+      - config/*/common.json
+      - pipelines/iam-pipeline.yml
+
+pr:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - stacks/iam/*
+      - stacks/config_loader.py
+      - config/*/iam.json
+      - config/*/common.json
+      - pipelines/iam-pipeline.yml
+
+parameters:
+  - name: targetEnv
+    displayName: 'Target Environment'
+    type: string
+    default: 'dev'
+    values:
+      - dev
+      - stage
+      - prod
+
+  - name: deployExclusively
+    displayName: 'Deploy Only IamStack (--exclusively)'
+    type: boolean
+    default: true
+
+  - name: awsRegion
+    displayName: 'AWS Region'
+    type: string
+    default: 'me-central-1'
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+stages:
+  - stage: ValidateAndDiff
+    displayName: 'IamStack Test, Synth & Diff (${{ parameters.targetEnv }})'
+    jobs:
+      - job: SynthDiff
+        displayName: 'Run IamStack Tests and CDK Diff'
+        steps:
+          - template: templates/cdk-deploy-template.yml
+            parameters:
+              action: 'diff'
+              targetEnv: ${{ parameters.targetEnv }}
+              targetStack: 'IamStack'
+              deployExclusively: ${{ parameters.deployExclusively }}
+              awsRegion: ${{ parameters.awsRegion }}
+              awsServiceConnection: 'aws-${{ parameters.targetEnv }}-connection'
+              testPath: 'tests/unit/test_iam_stack.py'
+
+  - stage: Deploy
+    displayName: 'IamStack Deploy (${{ parameters.targetEnv }})'
+    dependsOn: ValidateAndDiff
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+      - deployment: DeployIamStack
+        displayName: 'Deploy IamStack'
+        environment: 'aws-${{ parameters.targetEnv }}'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - template: templates/cdk-deploy-template.yml
+                  parameters:
+                    action: 'deploy'
+                    targetEnv: ${{ parameters.targetEnv }}
+                    targetStack: 'IamStack'
+                    deployExclusively: ${{ parameters.deployExclusively }}
+                    awsRegion: ${{ parameters.awsRegion }}
+                    awsServiceConnection: 'aws-${{ parameters.targetEnv }}-connection'
