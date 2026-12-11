@@ -33,7 +33,7 @@ engineer:
   name:     Vinayak Bachhav
   role:     Senior DevOps & Linux Systems Engineer
   location: Abu Dhabi, UAE
-  focus:    [AWS, Azure, Terraform, Ansible, Kubernetes, Linux]
+  focus:    [AWS, Azure, Terraform, Ansible, Jenkins, Kubernetes, Linux]
 ```
 
 > [!TIP]
