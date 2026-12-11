@@ -1,4 +1,5 @@
 # Infra-Automation
+
 <div align="center">
 
   <!-- Animated Terminal Header -->
@@ -18,21 +19,31 @@
     <a href="mailto:vinayakbachhav91@gmail.com">
       <img src="https://img.shields.io/badge/Email-D14836?style=for-the-badge&logo=gmail&logoColor=white" alt="Email" />
     </a>
-    <img src="https://img.shields.io/badge/Automation_Status-99.99%25_Uptime-success?style=for-the-badge&logo=prometheus&logoColor=white%22%20alt=%22Automation%20Status"
+    <img src="https://img.shields.io/badge/Automation_Status-99.99%25_Uptime-success?style=for-the-badge&logo=prometheus&logoColor=white" alt="Automation Status" />
   </p>
 
 </div>
 
 ---
 
-### `$ cat /etc/devops/profile.yaml`
+<!-- Visual Terminal Profile Card -->
+<div align="center">
+  <img src="./assets/profile-terminal.png" alt="Vinayak Bachhav DevOps Profile Terminal" width="90%" />
+</div>
+
+<br />
+
+<details>
+  <summary><code>$ cat /etc/devops/profile.yaml</code> (Click to view raw YAML)</summary>
 
 ```yaml
 engineer:
   name: Vinayak Bachhav
   role: Senior DevOps & Linux Systems Engineer
   location: Abu Dhabi, UAE
-  core_philosophy: "If a deployment or infrastructure task happens twice, automate it with idempotent code."
+  core_philosophy: >
+    If a deployment or infrastructure task happens twice,
+    automate it with idempotent code.
 
 automation_domains:
   - Self-Service Infrastructure Provisioning (UI -> CI/CD -> Terraform -> Ansible)
