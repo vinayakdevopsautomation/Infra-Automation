@@ -1,0 +1,11 @@
+output "aws_region" { value = var.aws_region }
+output "kinesis_stream_name" { value = module.kinesis.stream_name }
+output "firehose_stream_name" { value = module.firehose.delivery_stream_name }
+output "s3_bucket_name" { value = module.s3.bucket_name }
+output "rds_endpoint" { value = module.rds.endpoint }
+output "rds_identifier" { value = module.rds.identifier }
+output "producer_lambda_name" { value = module.lambda_producer.function_name }
+output "consumer_lambda_name" { value = module.lambda_consumer.function_name }
+output "replay_lambda_name" { value = module.lambda_replay.function_name }
+output "reconciler_lambda_name" { value = module.lambda_reconciler.function_name }
+output "finops_lambda_name" { value = module.lambda_finops.function_name }
