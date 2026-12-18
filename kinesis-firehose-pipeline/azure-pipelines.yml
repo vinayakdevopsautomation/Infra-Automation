@@ -1,0 +1,136 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  - group: aws-kinesis-prod
+  - name: TF_VERSION
+    value: '1.10.5'
+  - name: TF_DIR
+    value: 'terraform'
+  - name: TF_VARS
+    value: '../config/terraform.tfvars.json'
+
+stages:
+  # Stage 1: Package Python 3.12 Consumer Lambda with Linux wheels
+  - stage: Build_Package
+    displayName: '1. Build & Package Lambdas'
+    jobs:
+      - job: Package
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: '3.12'
+          - script: |
+              mkdir -p apps/consumer/package
+              cp apps/consumer/handler.py apps/consumer/package/
+              pip install -r apps/consumer/requirements.txt -t apps/consumer/package/ \
+                --platform manylinux2014_x86_64 --only-binary=:all: --python-version 3.12
+            displayName: 'Install psycopg2-binary (Linux x86_64)'
+          - publish: apps/consumer/package
+            artifact: consumer_pkg
+
+  # Stage 2: Validate, Plan & save immutable tfplan artifact
+  - stage: Terraform_Plan
+    displayName: '2. Terraform Validate & Plan'
+    dependsOn: Build_Package
+    jobs:
+      - job: Plan
+        steps:
+          - download: current
+            artifact: consumer_pkg
+          - script: |
+              curl -sSLo /tmp/tf.zip "https://releases.hashicorp.com/terraform/$(TF_VERSION)/terraform_$(TF_VERSION)_linux_amd64.zip"
+              sudo unzip -qo /tmp/tf.zip -d /usr/local/bin/
+              terraform -version
+            displayName: 'Install Terraform $(TF_VERSION)'
+          - script: |
+              mkdir -p apps/consumer/package
+              cp -r $(Pipeline.Workspace)/consumer_pkg/* apps/consumer/package/
+              cd $(TF_DIR)
+              terraform fmt -check -recursive
+              terraform init -input=false
+              terraform validate
+              terraform plan -var-file="$(TF_VARS)" -out=tfplan -input=false
+            displayName: 'Run fmt, validate & plan'
+            env:
+              AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+              AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+              AWS_DEFAULT_REGION: $(AWS_REGION)
+              TF_VAR_rds_password: $(RDS_PASSWORD)
+          - publish: $(TF_DIR)/tfplan
+            artifact: tfplan
+
+  # Stage 3: Apply ONLY after merge to main + manual approval on 'aws-prod'
+  - stage: Terraform_Apply
+    displayName: '3. Terraform Apply (Prod)'
+    dependsOn: Terraform_Plan
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: Apply
+        environment: 'aws-prod'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - download: current
+                  artifact: consumer_pkg
+                - download: current
+                  artifact: tfplan
+                - script: |
+                    curl -sSLo /tmp/tf.zip "https://releases.hashicorp.com/terraform/$(TF_VERSION)/terraform_$(TF_VERSION)_linux_amd64.zip"
+                    sudo unzip -qo /tmp/tf.zip -d /usr/local/bin/
+                  displayName: 'Install Terraform $(TF_VERSION)'
+                - script: |
+                    mkdir -p apps/consumer/package
+                    cp -r $(Pipeline.Workspace)/consumer_pkg/* apps/consumer/package/
+                    cp $(Pipeline.Workspace)/tfplan/tfplan $(TF_DIR)/tfplan
+                    cd $(TF_DIR)
+                    terraform init -input=false
+                    terraform apply -auto-approve -input=false tfplan
+                    PRODUCER_FN=$(terraform output -raw producer_lambda_name)
+                    S3_BUCKET=$(terraform output -raw s3_bucket_name)
+                    echo "##vso[task.setvariable variable=PRODUCER_FN;isOutput=true]$PRODUCER_FN"
+                    echo "##vso[task.setvariable variable=S3_BUCKET;isOutput=true]$S3_BUCKET"
+                  name: tfOut
+                  displayName: 'Apply reviewed tfplan'
+                  env:
+                    AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+                    AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+                    AWS_DEFAULT_REGION: $(AWS_REGION)
+                    TF_VAR_rds_password: $(RDS_PASSWORD)
+
+  # Stage 4: Automated Smoke Test (invokes Producer Lambda)
+  - stage: Smoke_Test
+    displayName: '4. Smoke Test Pipeline'
+    dependsOn: Terraform_Apply
+    variables:
+      PRODUCER_FN: $[ stageDependencies.Terraform_Apply.Apply.outputs['tfOut.PRODUCER_FN'] ]
+      S3_BUCKET: $[ stageDependencies.Terraform_Apply.Apply.outputs['tfOut.S3_BUCKET'] ]
+    jobs:
+      - job: Verify
+        steps:
+          - script: |
+              aws lambda invoke \
+                --region "$(AWS_REGION)" \
+                --function-name "$(PRODUCER_FN)" \
+                --payload '{"order_id": 9999, "source": "ado-smoke-test"}' \
+                --cli-binary-format raw-in-base64-out \
+                /tmp/resp.json
+              cat /tmp/resp.json
+              echo ""
+              echo "Firehose will flush this record to s3://$(S3_BUCKET)/raw/ within ~60s."
+            displayName: 'Invoke Producer Lambda'
+            env:
+              AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+              AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
